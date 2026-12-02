@@ -1,0 +1,17 @@
+spring:
+    application:
+        name: gacha
+    data:
+        rest:
+            base-path: admin
+
+server:
+    servlet:
+        context-path: /api
+
+logging:
+    level:
+        org:
+            springframework:
+                web: DEBUG
+                validation: DEBUG

@@ -1,0 +1,1376 @@
+openapi: 3.0.3
+
+info:
+  title: Gacha API
+  description: |
+    API REST utilisée dans le cadre d'un TP noté.
+    Elle permet de gérer des joueurs, des personnages, des bannières
+    et d'effectuer des tirages de type Gacha.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080/api
+    description: Serveur local
+
+tags:
+  - name: Auth
+    description: Authentification des joueurs
+  - name: Players
+    description: Gestion des joueurs
+  - name: Characters
+    description: Catalogue des personnages
+  - name: Banners
+    description: Gestion des bannières
+  - name: Gacha
+    description: Tirages
+  - name: Inventory
+    description: Collection des joueurs
+  - name: History
+    description: Historique des tirages
+
+
+paths:
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Créer un compte joueur
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+
+      responses:
+        '201':
+          description: Joueur créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '409':
+          $ref: '#/components/responses/UsernameAlreadyExists'
+
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Se connecter
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+
+
+  /players/me:
+    get:
+      tags: [Players]
+      summary: Récupérer son profil
+      security:
+        - bearerAuth: []
+
+      responses:
+        '200':
+          description: Profil du joueur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+
+    patch:
+      tags: [Players]
+      summary: Modifier son profil
+      security:
+        - bearerAuth: []
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlayerRequest'
+
+      responses:
+        '200':
+          description: Profil modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+        '409':
+          $ref: '#/components/responses/UsernameAlreadyExists'
+
+
+  /characters:
+    get:
+      tags: [Characters]
+      summary: Lister les personnages
+
+      parameters:
+        - name: rarity
+          in: query
+          description: Filtrer par rareté.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+          example: 5
+
+        - name: element
+          in: query
+          description: Filtrer par élément.
+          required: false
+          schema:
+            $ref: '#/components/schemas/Element'
+          example: fire
+
+      responses:
+        '200':
+          description: Liste des personnages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Character'
+
+
+    post:
+      tags: [Characters]
+      summary: Créer un personnage
+      description: |
+        Opération réservée aux administrateurs.
+      security:
+        - bearerAuth: []
+      x-required-role: ADMIN
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterRequest'
+
+      responses:
+        '201':
+          description: Personnage créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+
+  /characters/{characterId}:
+    parameters:
+      - $ref: '#/components/parameters/CharacterId'
+
+    get:
+      tags: [Characters]
+      summary: Récupérer un personnage
+
+      responses:
+        '200':
+          description: Personnage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+
+        '404':
+          $ref: '#/components/responses/CharacterNotFound'
+
+
+    put:
+      tags: [Characters]
+      summary: Modifier un personnage
+      description: |
+        Opération réservée aux administrateurs.
+      security:
+        - bearerAuth: []
+      x-required-role: ADMIN
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterRequest'
+
+      responses:
+        '200':
+          description: Personnage modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+        '404':
+          $ref: '#/components/responses/CharacterNotFound'
+
+
+    delete:
+      tags: [Characters]
+      summary: Supprimer un personnage
+      description: |
+        Opération réservée aux administrateurs.
+
+        La suppression est logique afin de préserver les références
+        historiques des tirages existants.
+      security:
+        - bearerAuth: []
+      x-required-role: ADMIN
+
+      responses:
+        '204':
+          description: Personnage supprimé
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+        '404':
+          $ref: '#/components/responses/CharacterNotFound'
+
+
+  /banners:
+    get:
+      tags: [Banners]
+      summary: Lister les bannières
+
+      parameters:
+        - name: active
+          in: query
+          description: Ne retourner que les bannières actuellement actives.
+          required: false
+          schema:
+            type: boolean
+          example: true
+
+      responses:
+        '200':
+          description: Liste des bannières
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Banner'
+
+
+    post:
+      tags: [Banners]
+      summary: Créer une bannière
+      description: |
+        Opération réservée aux administrateurs.
+
+        Les règles suivantes doivent être respectées :
+        - startsAt doit être antérieur à endsAt.
+        - Chaque probabilité de rareté doit être comprise entre 0 et 1.
+        - La somme des probabilités doit être égale à 1.
+        - Tous les featuredCharacterIds doivent correspondre à des personnages existants.
+        - enabled permet à l'administrateur d'activer ou désactiver la bannière.
+        - active est calculé automatiquement par le serveur à partir de enabled,
+          startsAt et endsAt.
+      security:
+        - bearerAuth: []
+      x-required-role: ADMIN
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BannerRequest'
+
+      responses:
+        '201':
+          description: Bannière créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Banner'
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+
+  /banners/{bannerId}:
+    parameters:
+      - $ref: '#/components/parameters/BannerId'
+
+    get:
+      tags: [Banners]
+      summary: Récupérer une bannière
+
+      responses:
+        '200':
+          description: Bannière
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Banner'
+
+        '404':
+          $ref: '#/components/responses/BannerNotFound'
+
+
+    put:
+      tags: [Banners]
+      summary: Modifier une bannière
+      description: |
+        Opération réservée aux administrateurs.
+
+        Les règles suivantes doivent être respectées :
+        - startsAt doit être antérieur à endsAt.
+        - Chaque probabilité de rareté doit être comprise entre 0 et 1.
+        - La somme des probabilités doit être égale à 1.
+        - Tous les featuredCharacterIds doivent correspondre à des personnages existants.
+        - enabled permet à l'administrateur d'activer ou désactiver la bannière.
+        - active est calculé automatiquement par le serveur à partir de enabled,
+          startsAt et endsAt.
+      security:
+        - bearerAuth: []
+      x-required-role: ADMIN
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BannerRequest'
+
+      responses:
+        '200':
+          description: Bannière modifiée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Banner'
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+        '404':
+          $ref: '#/components/responses/BannerNotFound'
+
+
+    delete:
+      tags: [Banners]
+      summary: Supprimer une bannière
+      description: |
+        Opération réservée aux administrateurs.
+
+        La suppression est logique afin de préserver les références
+        historiques des tirages existants.
+      security:
+        - bearerAuth: []
+      x-required-role: ADMIN
+
+      responses:
+        '204':
+          description: Bannière supprimée
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+        '404':
+          $ref: '#/components/responses/BannerNotFound'
+
+
+  /banners/{bannerId}/pull:
+    parameters:
+      - $ref: '#/components/parameters/BannerId'
+
+    post:
+      tags: [Gacha]
+      summary: Effectuer un tirage
+      description: |
+        Effectue un ou plusieurs tirages sur une bannière.
+
+        Le joueur doit :
+        - être authentifié ;
+        - utiliser une bannière actuellement active ;
+        - posséder suffisamment de gemmes.
+
+        Le serveur détermine aléatoirement les personnages obtenus
+        en fonction des probabilités définies par la bannière.
+
+        Chaque tirage est enregistré dans l'historique du joueur
+        et les personnages obtenus sont ajoutés à son inventaire.
+
+      security:
+        - bearerAuth: []
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PullRequest'
+
+      responses:
+        '200':
+          description: Résultat du tirage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PullResponse'
+
+        '400':
+          $ref: '#/components/responses/InvalidPullCount'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+        '404':
+          $ref: '#/components/responses/BannerNotFound'
+
+        '409':
+          description: Le tirage ne peut pas être effectué.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                insufficientGems:
+                  summary: Gemmes insuffisantes
+                  value:
+                    message: Vous ne possédez pas assez de gemmes
+                    code: INSUFFICIENT_GEMS
+                inactiveBanner:
+                  summary: Bannière inactive
+                  value:
+                    message: Cette bannière n'est pas active
+                    code: INACTIVE_BANNER
+
+
+  /players/me/inventory:
+    get:
+      tags: [Inventory]
+      summary: Consulter sa collection
+      description: |
+        Retourne la collection du joueur authentifié.
+
+        Une ligne d'inventaire correspond à un personnage possédé
+        par le joueur. La quantité indique le nombre de copies obtenues.
+
+        Il ne peut exister qu'une seule ligne d'inventaire pour un
+        couple joueur/personnage.
+
+      security:
+        - bearerAuth: []
+
+      parameters:
+        - name: rarity
+          in: query
+          description: Filtrer par rareté.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+          example: 5
+
+        - name: element
+          in: query
+          description: Filtrer par élément.
+          required: false
+          schema:
+            $ref: '#/components/schemas/Element'
+          example: fire
+
+        - name: page
+          in: query
+          description: Numéro de la page, à partir de 0.
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          example: 0
+
+        - name: size
+          in: query
+          description: Nombre maximal de résultats par page.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+
+        - name: sort
+          in: query
+          description: |
+            Ordre des résultats.
+
+            Le tri par défaut est character.name,asc puis
+            character.id,asc afin de garantir un ordre déterministe.
+          required: false
+          schema:
+            type: string
+            enum:
+              - character.name,asc
+              - character.name,desc
+              - character.rarity,asc
+              - character.rarity,desc
+              - character.element,asc
+              - character.element,desc
+              - quantity,asc
+              - quantity,desc
+            default: character.name,asc
+          example: character.rarity,desc
+
+      responses:
+        '200':
+          description: Collection paginée du joueur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryPage'
+
+        '400':
+          $ref: '#/components/responses/InvalidPagination'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+
+  /players/me/history:
+    get:
+      tags: [History]
+      summary: Consulter son historique de tirages
+      description: |
+        Retourne l'historique des tirages du joueur authentifié.
+
+        Les résultats sont paginés et triés par date de tirage
+        décroissante par défaut.
+
+        Lorsque plusieurs tirages ont la même date, leur identifiant
+        est utilisé comme second critère de tri afin de garantir
+        un ordre déterministe.
+
+      security:
+        - bearerAuth: []
+
+      parameters:
+        - name: page
+          in: query
+          description: Numéro de la page, à partir de 0.
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          example: 0
+
+        - name: size
+          in: query
+          description: Nombre maximal de résultats par page.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+
+        - name: sort
+          in: query
+          description: |
+            Ordre des résultats.
+            L'identifiant du tirage est automatiquement utilisé comme
+            second critère pour garantir un ordre déterministe.
+          required: false
+          schema:
+            type: string
+            enum:
+              - pulledAt,asc
+              - pulledAt,desc
+            default: pulledAt,desc
+          example: pulledAt,desc
+
+      responses:
+        '200':
+          description: Historique paginé des tirages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PullHistoryPage'
+
+        '400':
+          $ref: '#/components/responses/InvalidPagination'
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+
+components:
+
+  securitySchemes:
+
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+
+  parameters:
+
+    CharacterId:
+      name: characterId
+      in: path
+      required: true
+      description: Identifiant du personnage.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 42
+
+    BannerId:
+      name: bannerId
+      in: path
+      required: true
+      description: Identifiant de la bannière.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 7
+
+
+  responses:
+
+    BadRequest:
+      description: Requête invalide
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Requête invalide
+            code: INVALID_REQUEST
+
+
+    InvalidPagination:
+      description: Paramètres de pagination ou de tri invalides
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Les paramètres de pagination ou de tri sont invalides
+            code: INVALID_PAGINATION
+
+
+    Unauthorized:
+      description: Authentification nécessaire
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Token d'authentification manquant ou invalide
+            code: UNAUTHORIZED
+
+
+    Forbidden:
+      description: Accès interdit
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Vous n'avez pas les permissions nécessaires
+            code: FORBIDDEN
+
+
+    UsernameAlreadyExists:
+      description: Le nom d'utilisateur existe déjà
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Le nom d'utilisateur existe déjà
+            code: USERNAME_ALREADY_EXISTS
+
+
+    InvalidCredentials:
+      description: Identifiants incorrects
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Nom d'utilisateur ou mot de passe incorrect
+            code: INVALID_CREDENTIALS
+
+
+    CharacterNotFound:
+      description: Personnage introuvable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Personnage introuvable
+            code: CHARACTER_NOT_FOUND
+
+
+    BannerNotFound:
+      description: Bannière introuvable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Bannière introuvable
+            code: BANNER_NOT_FOUND
+
+
+    InvalidPullCount:
+      description: Nombre de tirages invalide
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Le nombre de tirages doit être 1 ou 10
+            code: INVALID_PULL_COUNT
+
+
+    InsufficientGems:
+      description: Le joueur ne possède pas assez de monnaie
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Vous ne possédez pas assez de gemmes
+            code: INSUFFICIENT_GEMS
+
+
+    InactiveBanner:
+      description: La bannière n'est actuellement pas active
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Cette bannière n'est pas active
+            code: INACTIVE_BANNER
+
+
+  schemas:
+
+    Element:
+      type: string
+      enum:
+        - fire
+        - water
+        - earth
+        - wind
+        - light
+        - dark
+      example: fire
+
+
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          example: alice
+
+        password:
+          type: string
+          minLength: 8
+          example: secret123
+
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          example: alice
+
+        password:
+          type: string
+          minLength: 8
+          example: secret123
+
+
+    LoginResponse:
+      type: object
+      required:
+        - token
+        - player
+      properties:
+        token:
+          type: string
+          description: Jeton JWT d'authentification.
+          example: eyJhbGciOiJIUzI1NiIs...
+
+        player:
+          $ref: '#/components/schemas/Player'
+
+
+    Player:
+      type: object
+      required:
+        - id
+        - username
+        - gems
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+          example: 1
+
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          example: alice
+
+        gems:
+          type: integer
+          minimum: 0
+          readOnly: true
+          example: 1500
+
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          example: "2026-08-30T13:00:00Z"
+
+
+    UpdatePlayerRequest:
+      type: object
+      required:
+        - username
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          example: alice_new
+
+
+    CharacterRequest:
+      type: object
+      required:
+        - name
+        - rarity
+        - element
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Flame Knight
+
+        rarity:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+
+        element:
+          $ref: '#/components/schemas/Element'
+
+        description:
+          type: string
+          example: A powerful knight surrounded by flames.
+
+
+    Character:
+      allOf:
+        - $ref: '#/components/schemas/CharacterRequest'
+
+        - type: object
+          required:
+            - id
+          properties:
+            id:
+              type: integer
+              format: int64
+              readOnly: true
+              example: 42
+
+
+    CharacterSummary:
+      type: object
+      required:
+        - id
+        - name
+        - rarity
+        - element
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 42
+
+        name:
+          type: string
+          example: Flame Knight
+
+        rarity:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+
+        element:
+          $ref: '#/components/schemas/Element'
+
+
+    BannerSummary:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 7
+
+        name:
+          type: string
+          example: Festival of Flames
+
+
+    Rates:
+      type: object
+      required:
+        - "1"
+        - "2"
+        - "3"
+        - "4"
+        - "5"
+      description: |
+        Probabilité d'obtenir chaque niveau de rareté.
+
+        Chaque valeur doit être comprise entre 0 et 1.
+        La somme des probabilités doit être égale à 1.
+      properties:
+        "1":
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.60
+
+        "2":
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.25
+
+        "3":
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.10
+
+        "4":
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.04
+
+        "5":
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.01
+
+
+    BannerRequest:
+      type: object
+      required:
+        - name
+        - costPerPull
+        - startsAt
+        - endsAt
+        - rates
+        - enabled
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Festival of Flames
+
+        costPerPull:
+          type: integer
+          minimum: 1
+          example: 100
+
+        startsAt:
+          type: string
+          format: date-time
+          description: Date et heure de début de validité de la bannière.
+          example: "2026-09-01T00:00:00Z"
+
+        endsAt:
+          type: string
+          format: date-time
+          description: Date et heure de fin de validité de la bannière.
+          example: "2026-10-01T00:00:00Z"
+
+        featuredCharacterIds:
+          type: array
+          uniqueItems: true
+          description: |
+            Identifiants des personnages mis en avant sur la bannière.
+            Tous les personnages référencés doivent exister.
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example:
+            - 42
+            - 17
+
+        rates:
+          $ref: '#/components/schemas/Rates'
+
+        enabled:
+          type: boolean
+          description: |
+            Indique si la bannière est activée par l'administrateur.
+
+            Une bannière désactivée ne peut pas être utilisée pour effectuer
+            un tirage, même si la date courante est comprise entre startsAt
+            et endsAt.
+          example: true
+
+
+    Banner:
+      allOf:
+        - $ref: '#/components/schemas/BannerRequest'
+
+        - type: object
+          required:
+            - id
+            - active
+          properties:
+            id:
+              type: integer
+              format: int64
+              readOnly: true
+              example: 7
+
+            active:
+              type: boolean
+              readOnly: true
+              description: |
+                Indique si la bannière est actuellement active.
+
+                Une bannière est active lorsque :
+                - enabled est true ;
+                - la date courante est supérieure ou égale à startsAt ;
+                - la date courante est strictement antérieure à endsAt.
+
+                Cette valeur est calculée par le serveur et ne peut pas
+                être modifiée directement par le client.
+              example: true
+
+
+    PullRequest:
+      type: object
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+          enum:
+            - 1
+            - 10
+          example: 10
+
+
+    PullResponse:
+      type: object
+      required:
+        - bannerId
+        - count
+        - cost
+        - remainingGems
+        - pulledAt
+        - results
+      properties:
+        bannerId:
+          type: integer
+          format: int64
+          example: 7
+
+        count:
+          type: integer
+          minimum: 1
+          example: 10
+
+        cost:
+          type: integer
+          minimum: 0
+          example: 1000
+
+        remainingGems:
+          type: integer
+          minimum: 0
+          example: 500
+
+        pulledAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Date et heure du tirage.
+          example: "2026-09-06T15:30:00Z"
+
+        results:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PullResult'
+
+
+    PullResult:
+      type: object
+      required:
+        - character
+        - isNew
+      properties:
+        character:
+          $ref: '#/components/schemas/Character'
+
+        isNew:
+          type: boolean
+          example: true
+
+
+    InventoryItem:
+      type: object
+      required:
+        - character
+        - quantity
+      properties:
+        character:
+          $ref: '#/components/schemas/Character'
+
+        quantity:
+          type: integer
+          minimum: 1
+          example: 3
+
+
+    InventoryPage:
+      type: object
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
+      properties:
+        content:
+          type: array
+          description: Liste des personnages de la page courante.
+          items:
+            $ref: '#/components/schemas/InventoryItem'
+
+        page:
+          type: integer
+          minimum: 0
+          description: Numéro de la page courante, à partir de 0.
+          example: 0
+
+        size:
+          type: integer
+          minimum: 1
+          description: Nombre de résultats demandés par page.
+          example: 20
+
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Nombre total de personnages dans la collection.
+          example: 42
+
+        totalPages:
+          type: integer
+          minimum: 0
+          description: Nombre total de pages.
+          example: 3
+
+
+    PullHistory:
+      type: object
+      required:
+        - id
+        - banner
+        - character
+        - pulledAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+          example: 152
+
+        banner:
+          $ref: '#/components/schemas/BannerSummary'
+
+        character:
+          $ref: '#/components/schemas/CharacterSummary'
+
+        pulledAt:
+          type: string
+          format: date-time
+          readOnly: true
+          example: "2026-09-02T14:30:00Z"
+
+
+    PullHistoryPage:
+      type: object
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
+      properties:
+        content:
+          type: array
+          description: Liste des tirages de la page courante.
+          items:
+            $ref: '#/components/schemas/PullHistory'
+
+        page:
+          type: integer
+          minimum: 0
+          description: Numéro de la page courante, à partir de 0.
+          example: 0
+
+        size:
+          type: integer
+          minimum: 1
+          description: Nombre de résultats demandés par page.
+          example: 20
+
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Nombre total de tirages.
+          example: 157
+
+        totalPages:
+          type: integer
+          minimum: 0
+          description: Nombre total de pages.
+          example: 8
+
+
+    Error:
+      type: object
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+          example: Requête invalide
+
+        code:
+          type: string
+          example: INVALID_REQUEST
