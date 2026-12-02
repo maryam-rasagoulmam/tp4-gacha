@@ -1,5 +1,5 @@
 package fr.episen.gacha;
-
+import static org.assertj.core.api.Assertions.assertThat;
 import java.security.SecureRandom;
 import java.util.List;
 import java.util.Set;
@@ -136,10 +136,20 @@ public class CharacterDrawStrategyTest {
   }
 
   @Test
-  void shouldDrawNStarsWhenRandomValueIsInNStarRange() {
-    /*TODO 3.2*/
-  }
+void shouldDrawNStarsWhenRandomValueIsInNStarRange() {
+  // une valeur au milieu de la zone de chaque rareté (1★ à 5★)
+  double[] values = { 0.1, 0.3, 0.5, 0.7, 0.9 };
 
+  for (int n = 1; n <= 5; n++) {
+    // on force le "hasard" à tomber dans la zone de la rareté n
+    when(randomGenerator.nextDouble()).thenReturn(values[n - 1]);
+
+    Character drawn = drawStrategy.drawCharacter(banner);
+
+    // le personnage tiré doit être de rareté n
+    assertThat(drawn.getRarity()).isEqualTo(n);
+  }
+}
   @Test
   void shouldBeAbleToDrawEveryCharacterOfRarity() {
     /*TODO 3.2*/
