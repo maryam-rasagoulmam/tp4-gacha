@@ -1,6 +1,7 @@
 package fr.episen.gacha;
 import static org.assertj.core.api.Assertions.assertThat;
 import java.security.SecureRandom;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -151,12 +152,34 @@ void shouldDrawNStarsWhenRandomValueIsInNStarRange() {
   }
 }
   @Test
-  void shouldBeAbleToDrawEveryCharacterOfRarity() {
-    /*TODO 3.2*/
+void shouldBeAbleToDrawEveryCharacterOfRarity() {
+  // 1er dé : toujours dans la zone 1★
+  when(randomGenerator.nextDouble()).thenReturn(0.1);
+  // 2e dé : 0 au premier tirage, 1 au deuxième
+  when(randomGenerator.nextInt(anyInt())).thenReturn(0, 1);
+
+  // on fait 2 tirages et on garde l'id de chaque personnage obtenu
+  Set<Long> drawnIds = new HashSet<>();
+  for (int i = 0; i < 2; i++) {
+    drawnIds.add(drawStrategy.drawCharacter(banner).getId());
   }
 
+  // on a bien obtenu les deux personnages 1★ : Kokiri (1) et Deku (2)
+  assertThat(drawnIds).containsExactlyInAnyOrder(1L, 2L);
+}
+
   @Test
-  void shouldDrawEveryRarity() {
-    /*TODO 3.2*/
+void shouldDrawEveryRarity() {
+  // 1er dé : une valeur différente à chaque tirage, une par zone (1★ à 5★)
+  when(randomGenerator.nextDouble()).thenReturn(0.1, 0.3, 0.5, 0.7, 0.9);
+
+  // on fait 5 tirages et on garde la rareté de chaque personnage obtenu
+  Set<Integer> drawnRarities = new HashSet<>();
+  for (int i = 0; i < 5; i++) {
+    drawnRarities.add(drawStrategy.drawCharacter(banner).getRarity());
   }
+
+  // toutes les raretés ont pu sortir
+  assertThat(drawnRarities).containsExactlyInAnyOrder(1, 2, 3, 4, 5);
+}
 }
